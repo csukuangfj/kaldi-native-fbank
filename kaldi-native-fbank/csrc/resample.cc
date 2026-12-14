@@ -217,7 +217,7 @@ void LinearResample::SetRemainder(const VectorF &input) {
   // input... anyway, storing more remainder than needed is not harmful.
   int32_t max_remainder_needed =
       ceilf(samp_rate_in_ * num_zeros_ / filter_cutoff_);
-  input_remainder_.resize(max_remainder_needed);
+  input_remainder_.setZero(max_remainder_needed);
   for (int32_t index = -input_remainder_.size(); index < 0; index++) {
     // we interpret "index" as an offset from the end of "input" and
     // from the end of input_remainder_.
