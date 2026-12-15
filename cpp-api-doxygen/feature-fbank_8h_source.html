@@ -186,22 +186,22 @@ $(function(){initNavTree('feature-fbank_8h_source.html','',''); });
 <div class="line"><a id="l00169" name="l00169"></a><span class="lineno">  169</span></div>
 <div class="line"><a id="l00171" name="l00171"></a><span class="lineno"><a class="line" href="classknf_1_1FbankComputer.html#a1d079502047d49771ee10e6f7bfb6cbe">  171</a></span>  <span class="keyword">const</span> <a class="code hl_struct" href="structknf_1_1FbankOptions.html">FbankOptions</a> &amp;<a class="code hl_function" href="classknf_1_1FbankComputer.html#a1d079502047d49771ee10e6f7bfb6cbe">GetOptions</a>()<span class="keyword"> const </span>{ <span class="keywordflow">return</span> opts_; }</div>
 <div class="line"><a id="l00172" name="l00172"></a><span class="lineno">  172</span></div>
-<div class="line"><a id="l00194" name="l00194"></a><span class="lineno"><a class="line" href="classknf_1_1FbankComputer.html#a1c89e3355dd63efdd93fa76615695fc8">  194</a></span>  <span class="keywordtype">void</span> <a class="code hl_function" href="classknf_1_1FbankComputer.html#a1c89e3355dd63efdd93fa76615695fc8">Compute</a>(<span class="keywordtype">float</span> signal_raw_log_energy, <span class="keywordtype">float</span> vtln_warp,</div>
-<div class="line"><a id="l00195" name="l00195"></a><span class="lineno">  195</span>               std::vector&lt;float&gt; *signal_frame, <span class="keywordtype">float</span> *feature);</div>
-<div class="line"><a id="l00196" name="l00196"></a><span class="lineno">  196</span> </div>
-<div class="line"><a id="l00197" name="l00197"></a><span class="lineno">  197</span> <span class="keyword">private</span>:</div>
-<div class="line"><a id="l00200" name="l00200"></a><span class="lineno">  200</span>  <span class="keyword">const</span> <a class="code hl_class" href="classknf_1_1MelBanks.html">MelBanks</a> *GetMelBanks(<span class="keywordtype">float</span> vtln_warp);</div>
-<div class="line"><a id="l00201" name="l00201"></a><span class="lineno">  201</span> </div>
-<div class="line"><a id="l00202" name="l00202"></a><span class="lineno">  202</span>  <a class="code hl_struct" href="structknf_1_1FbankOptions.html">FbankOptions</a> opts_;       </div>
-<div class="line"><a id="l00203" name="l00203"></a><span class="lineno">  203</span>  <span class="keywordtype">float</span> log_energy_floor_;  </div>
-<div class="line"><a id="l00204" name="l00204"></a><span class="lineno">  204</span>  std::map&lt;float, MelBanks *&gt; mel_banks_;  </div>
-<div class="line"><a id="l00205" name="l00205"></a><span class="lineno">  205</span>  <a class="code hl_class" href="classknf_1_1Rfft.html">Rfft</a> rfft_;  </div>
-<div class="line"><a id="l00206" name="l00206"></a><span class="lineno">  206</span>};</div>
+<div class="line"><a id="l00197" name="l00197"></a><span class="lineno"><a class="line" href="classknf_1_1FbankComputer.html#a1c89e3355dd63efdd93fa76615695fc8">  197</a></span>  <span class="keywordtype">void</span> <a class="code hl_function" href="classknf_1_1FbankComputer.html#a1c89e3355dd63efdd93fa76615695fc8">Compute</a>(<span class="keywordtype">float</span> signal_raw_log_energy, <span class="keywordtype">float</span> vtln_warp,</div>
+<div class="line"><a id="l00198" name="l00198"></a><span class="lineno">  198</span>               std::vector&lt;float&gt; *signal_frame, <span class="keywordtype">float</span> *feature);</div>
+<div class="line"><a id="l00199" name="l00199"></a><span class="lineno">  199</span> </div>
+<div class="line"><a id="l00200" name="l00200"></a><span class="lineno">  200</span> <span class="keyword">private</span>:</div>
+<div class="line"><a id="l00203" name="l00203"></a><span class="lineno">  203</span>  <span class="keyword">const</span> <a class="code hl_class" href="classknf_1_1MelBanks.html">MelBanks</a> *GetMelBanks(<span class="keywordtype">float</span> vtln_warp);</div>
+<div class="line"><a id="l00204" name="l00204"></a><span class="lineno">  204</span> </div>
+<div class="line"><a id="l00205" name="l00205"></a><span class="lineno">  205</span>  <a class="code hl_struct" href="structknf_1_1FbankOptions.html">FbankOptions</a> opts_;       </div>
+<div class="line"><a id="l00206" name="l00206"></a><span class="lineno">  206</span>  <span class="keywordtype">float</span> log_energy_floor_;  </div>
+<div class="line"><a id="l00207" name="l00207"></a><span class="lineno">  207</span>  std::map&lt;float, MelBanks *&gt; mel_banks_;  </div>
+<div class="line"><a id="l00208" name="l00208"></a><span class="lineno">  208</span>  <a class="code hl_class" href="classknf_1_1Rfft.html">Rfft</a> rfft_;  </div>
+<div class="line"><a id="l00209" name="l00209"></a><span class="lineno">  209</span>};</div>
 </div>
-<div class="line"><a id="l00207" name="l00207"></a><span class="lineno">  207</span> </div>
-<div class="line"><a id="l00208" name="l00208"></a><span class="lineno">  208</span>}  <span class="comment">// namespace knf</span></div>
-<div class="line"><a id="l00209" name="l00209"></a><span class="lineno">  209</span> </div>
-<div class="line"><a id="l00210" name="l00210"></a><span class="lineno">  210</span><span class="preprocessor">#endif  </span><span class="comment">// KALDI_NATIVE_FBANK_CSRC_FEATURE_FBANK_H_</span></div>
+<div class="line"><a id="l00210" name="l00210"></a><span class="lineno">  210</span> </div>
+<div class="line"><a id="l00211" name="l00211"></a><span class="lineno">  211</span>}  <span class="comment">// namespace knf</span></div>
+<div class="line"><a id="l00212" name="l00212"></a><span class="lineno">  212</span> </div>
+<div class="line"><a id="l00213" name="l00213"></a><span class="lineno">  213</span><span class="preprocessor">#endif  </span><span class="comment">// KALDI_NATIVE_FBANK_CSRC_FEATURE_FBANK_H_</span></div>
 <div class="ttc" id="aclassknf_1_1FbankComputer_html_a1c89e3355dd63efdd93fa76615695fc8"><div class="ttname"><a href="classknf_1_1FbankComputer.html#a1c89e3355dd63efdd93fa76615695fc8">knf::FbankComputer::Compute</a></div><div class="ttdeci">void Compute(float signal_raw_log_energy, float vtln_warp, std::vector&lt; float &gt; *signal_frame, float *feature)</div><div class="ttdoc">Function that computes one frame of features from one frame of signal.</div></div>
 <div class="ttc" id="aclassknf_1_1FbankComputer_html_a1d079502047d49771ee10e6f7bfb6cbe"><div class="ttname"><a href="classknf_1_1FbankComputer.html#a1d079502047d49771ee10e6f7bfb6cbe">knf::FbankComputer::GetOptions</a></div><div class="ttdeci">const FbankOptions &amp; GetOptions() const</div><div class="ttdoc">Return the options this computer was constructed with.</div><div class="ttdef"><b>Definition</b> feature-fbank.h:171</div></div>
 <div class="ttc" id="aclassknf_1_1FbankComputer_html_a21b823464c14fe475dd1884bc8b46071"><div class="ttname"><a href="classknf_1_1FbankComputer.html#a21b823464c14fe475dd1884bc8b46071">knf::FbankComputer::NeedRawLogEnergy</a></div><div class="ttdeci">bool NeedRawLogEnergy() const</div><div class="ttdoc">If true, compute log_energy_pre_window but after dithering and dc removal.</div><div class="ttdef"><b>Definition</b> feature-fbank.h:163</div></div>

@@ -413,6 +413,12 @@ the summed window envelope.</p>
 <dd class="field-even"><p>The packed spectrum, a 1-D list of n floats.</p>
 </dd>
 </dl>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The FFT plan and a scratch buffer are built once in the constructor and
+reused by every call, so calls on one <a class="reference internal" href="#kaldi_native_fbank.Rfft" title="kaldi_native_fbank.Rfft"><code class="xref py py-class docutils literal notranslate"><span class="pre">Rfft</span></code></a> must not overlap.
+This method holds the GIL, which serializes Python callers.</p>
+</div>
 </dd></dl>
 
 </dd></dl>

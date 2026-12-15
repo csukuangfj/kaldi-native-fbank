@@ -173,29 +173,29 @@ $(function(){initNavTree('feature-mfcc_8h_source.html','',''); });
 <div class="line"><a id="l00148" name="l00148"></a><span class="lineno">  148</span></div>
 <div class="line"><a id="l00150" name="l00150"></a><span class="lineno"><a class="line" href="classknf_1_1MfccComputer.html#a57c9937e58ce4209f5fe162976f1b6c3">  150</a></span>  <span class="keyword">const</span> <a class="code hl_struct" href="structknf_1_1MfccOptions.html">MfccOptions</a> &amp;<a class="code hl_function" href="classknf_1_1MfccComputer.html#a57c9937e58ce4209f5fe162976f1b6c3">GetOptions</a>()<span class="keyword"> const </span>{ <span class="keywordflow">return</span> opts_; }</div>
 <div class="line"><a id="l00151" name="l00151"></a><span class="lineno">  151</span></div>
-<div class="line"><a id="l00173" name="l00173"></a><span class="lineno"><a class="line" href="classknf_1_1MfccComputer.html#a8b36804445b3aeae60b53ec88cc7beaf">  173</a></span>  <span class="keywordtype">void</span> <a class="code hl_function" href="classknf_1_1MfccComputer.html#a8b36804445b3aeae60b53ec88cc7beaf">Compute</a>(<span class="keywordtype">float</span> signal_raw_log_energy, <span class="keywordtype">float</span> vtln_warp,</div>
-<div class="line"><a id="l00174" name="l00174"></a><span class="lineno">  174</span>               std::vector&lt;float&gt; *signal_frame, <span class="keywordtype">float</span> *feature);</div>
-<div class="line"><a id="l00175" name="l00175"></a><span class="lineno">  175</span> </div>
-<div class="line"><a id="l00176" name="l00176"></a><span class="lineno">  176</span> <span class="keyword">private</span>:</div>
-<div class="line"><a id="l00179" name="l00179"></a><span class="lineno">  179</span>  <span class="keyword">const</span> <a class="code hl_class" href="classknf_1_1MelBanks.html">MelBanks</a> *GetMelBanks(<span class="keywordtype">float</span> vtln_warp);</div>
-<div class="line"><a id="l00180" name="l00180"></a><span class="lineno">  180</span> </div>
-<div class="line"><a id="l00181" name="l00181"></a><span class="lineno">  181</span>  <a class="code hl_struct" href="structknf_1_1MfccOptions.html">MfccOptions</a> opts_;        </div>
-<div class="line"><a id="l00182" name="l00182"></a><span class="lineno">  182</span>  <span class="keywordtype">float</span> log_energy_floor_;  </div>
-<div class="line"><a id="l00183" name="l00183"></a><span class="lineno">  183</span>  std::map&lt;float, MelBanks *&gt; mel_banks_;  </div>
-<div class="line"><a id="l00184" name="l00184"></a><span class="lineno">  184</span>  <a class="code hl_class" href="classknf_1_1Rfft.html">Rfft</a> rfft_;  </div>
-<div class="line"><a id="l00185" name="l00185"></a><span class="lineno">  185</span></div>
-<div class="line"><a id="l00187" name="l00187"></a><span class="lineno">  187</span>  std::vector&lt;float&gt; mel_energies_;</div>
-<div class="line"><a id="l00188" name="l00188"></a><span class="lineno">  188</span> </div>
-<div class="line"><a id="l00189" name="l00189"></a><span class="lineno">  189</span>  std::vector&lt;float&gt;</div>
-<div class="line"><a id="l00190" name="l00190"></a><span class="lineno">  190</span>      lifter_coeffs_;  </div>
-<div class="line"><a id="l00191" name="l00191"></a><span class="lineno">  191</span></div>
-<div class="line"><a id="l00194" name="l00194"></a><span class="lineno">  194</span>  std::vector&lt;float&gt; dct_matrix_;</div>
-<div class="line"><a id="l00195" name="l00195"></a><span class="lineno">  195</span>};</div>
+<div class="line"><a id="l00176" name="l00176"></a><span class="lineno"><a class="line" href="classknf_1_1MfccComputer.html#a8b36804445b3aeae60b53ec88cc7beaf">  176</a></span>  <span class="keywordtype">void</span> <a class="code hl_function" href="classknf_1_1MfccComputer.html#a8b36804445b3aeae60b53ec88cc7beaf">Compute</a>(<span class="keywordtype">float</span> signal_raw_log_energy, <span class="keywordtype">float</span> vtln_warp,</div>
+<div class="line"><a id="l00177" name="l00177"></a><span class="lineno">  177</span>               std::vector&lt;float&gt; *signal_frame, <span class="keywordtype">float</span> *feature);</div>
+<div class="line"><a id="l00178" name="l00178"></a><span class="lineno">  178</span> </div>
+<div class="line"><a id="l00179" name="l00179"></a><span class="lineno">  179</span> <span class="keyword">private</span>:</div>
+<div class="line"><a id="l00182" name="l00182"></a><span class="lineno">  182</span>  <span class="keyword">const</span> <a class="code hl_class" href="classknf_1_1MelBanks.html">MelBanks</a> *GetMelBanks(<span class="keywordtype">float</span> vtln_warp);</div>
+<div class="line"><a id="l00183" name="l00183"></a><span class="lineno">  183</span> </div>
+<div class="line"><a id="l00184" name="l00184"></a><span class="lineno">  184</span>  <a class="code hl_struct" href="structknf_1_1MfccOptions.html">MfccOptions</a> opts_;        </div>
+<div class="line"><a id="l00185" name="l00185"></a><span class="lineno">  185</span>  <span class="keywordtype">float</span> log_energy_floor_;  </div>
+<div class="line"><a id="l00186" name="l00186"></a><span class="lineno">  186</span>  std::map&lt;float, MelBanks *&gt; mel_banks_;  </div>
+<div class="line"><a id="l00187" name="l00187"></a><span class="lineno">  187</span>  <a class="code hl_class" href="classknf_1_1Rfft.html">Rfft</a> rfft_;  </div>
+<div class="line"><a id="l00188" name="l00188"></a><span class="lineno">  188</span></div>
+<div class="line"><a id="l00190" name="l00190"></a><span class="lineno">  190</span>  std::vector&lt;float&gt; mel_energies_;</div>
+<div class="line"><a id="l00191" name="l00191"></a><span class="lineno">  191</span> </div>
+<div class="line"><a id="l00192" name="l00192"></a><span class="lineno">  192</span>  std::vector&lt;float&gt;</div>
+<div class="line"><a id="l00193" name="l00193"></a><span class="lineno">  193</span>      lifter_coeffs_;  </div>
+<div class="line"><a id="l00194" name="l00194"></a><span class="lineno">  194</span></div>
+<div class="line"><a id="l00197" name="l00197"></a><span class="lineno">  197</span>  std::vector&lt;float&gt; dct_matrix_;</div>
+<div class="line"><a id="l00198" name="l00198"></a><span class="lineno">  198</span>};</div>
 </div>
-<div class="line"><a id="l00196" name="l00196"></a><span class="lineno">  196</span> </div>
-<div class="line"><a id="l00197" name="l00197"></a><span class="lineno">  197</span>}  <span class="comment">// namespace knf</span></div>
-<div class="line"><a id="l00198" name="l00198"></a><span class="lineno">  198</span> </div>
-<div class="line"><a id="l00199" name="l00199"></a><span class="lineno">  199</span><span class="preprocessor">#endif  </span><span class="comment">// KALDI_NATIVE_FBANK_CSRC_FEATURE_MFCC_H_</span></div>
+<div class="line"><a id="l00199" name="l00199"></a><span class="lineno">  199</span> </div>
+<div class="line"><a id="l00200" name="l00200"></a><span class="lineno">  200</span>}  <span class="comment">// namespace knf</span></div>
+<div class="line"><a id="l00201" name="l00201"></a><span class="lineno">  201</span> </div>
+<div class="line"><a id="l00202" name="l00202"></a><span class="lineno">  202</span><span class="preprocessor">#endif  </span><span class="comment">// KALDI_NATIVE_FBANK_CSRC_FEATURE_MFCC_H_</span></div>
 <div class="ttc" id="aclassknf_1_1MelBanks_html"><div class="ttname"><a href="classknf_1_1MelBanks.html">knf::MelBanks</a></div><div class="ttdoc">Triangular mel-filterbank bins.</div><div class="ttdef"><b>Definition</b> mel-computations.h:133</div></div>
 <div class="ttc" id="aclassknf_1_1MfccComputer_html_a3290bbb6573ed2e43609b8d131d06c45"><div class="ttname"><a href="classknf_1_1MfccComputer.html#a3290bbb6573ed2e43609b8d131d06c45">knf::MfccComputer::~MfccComputer</a></div><div class="ttdeci">~MfccComputer()</div><div class="ttdoc">Destructor; frees the cached MelBanks.</div></div>
 <div class="ttc" id="aclassknf_1_1MfccComputer_html_a57c9937e58ce4209f5fe162976f1b6c3"><div class="ttname"><a href="classknf_1_1MfccComputer.html#a57c9937e58ce4209f5fe162976f1b6c3">knf::MfccComputer::GetOptions</a></div><div class="ttdeci">const MfccOptions &amp; GetOptions() const</div><div class="ttdoc">Return the options this computer was constructed with.</div><div class="ttdef"><b>Definition</b> feature-mfcc.h:150</div></div>
