@@ -103,6 +103,14 @@ jobs:
             plat: android_24_x86_64
 
     steps:
+      # The arm Termux image contains ARMv7 binaries and needs emulation on
+      # ARM64 runners whose CPUs do not support executing them natively.
+      - name: Set up ARM emulation
+        if: matrix.abi == 'arm'
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+
       - uses: actions/checkout@v4
 
       - name: Build wheel with the Termux toolchain

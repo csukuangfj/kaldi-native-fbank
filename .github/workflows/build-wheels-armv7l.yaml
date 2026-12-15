@@ -23,6 +23,12 @@ jobs:
         python-version: ["cp38", "cp39", "cp310", "cp311", "cp312", "cp313", "cp314", "cp315"]
 
     steps:
+      # Some ARM64 runner CPUs cannot execute ARMv7 binaries natively.
+      - name: Set up ARMv7 emulation
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+
       - uses: actions/checkout@v4
 
       # see https://cibuildwheel.readthedocs.io/en/stable/changelog/
