@@ -33,4 +33,8 @@ digraph "/home/runner/work/kaldi-native-fbank/kaldi-native-fbank/kaldi-native-fb
   Node11 [id="Node000011",label="utility",height=0.2,width=0.4,color="grey60", fillcolor="#E0E0E0", style="filled",tooltip=" "];
   Node9 -> Node5 [id="edge17_Node000009_Node000005",color="steelblue1",style="solid",tooltip=" "];
   Node9 -> Node6 [id="edge18_Node000009_Node000006",color="steelblue1",style="solid",tooltip=" "];
+  Node1 -> Node12 [id="edge19_Node000001_Node000012",color="steelblue1",style="solid",tooltip=" "];
+  Node12 [id="Node000012",label="kaldi-native-fbank\l/csrc/rfft.h",height=0.2,width=0.4,color="grey40", fillcolor="white", style="filled",URL="$rfft_8h.html",tooltip="Copyright (c) 2022 Xiaomi Corporation (authors: Fangjun Kuang)."];
+  Node12 -> Node2 [id="edge20_Node000012_Node000002",color="steelblue1",style="solid",tooltip=" "];
+  Node12 -> Node3 [id="edge21_Node000012_Node000003",color="steelblue1",style="solid",tooltip=" "];
 }

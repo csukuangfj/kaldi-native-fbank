@@ -73,4 +73,5 @@ digraph "/home/runner/work/kaldi-native-fbank/kaldi-native-fbank/kaldi-native-fb
   Node19 -> Node4 [id="edge48_Node000019_Node000004",color="steelblue1",style="solid",tooltip=" "];
   Node19 -> Node10 [id="edge49_Node000019_Node000010",color="steelblue1",style="solid",tooltip=" "];
   Node19 -> Node12 [id="edge50_Node000019_Node000012",color="steelblue1",style="solid",tooltip=" "];
+  Node19 -> Node15 [id="edge51_Node000019_Node000015",color="steelblue1",style="solid",tooltip=" "];
 }
