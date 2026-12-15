@@ -44,6 +44,10 @@ jobs:
 
           mv dist wheelhouse
 
+      - name: Install unzip
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - name: Display wheels
         shell: bash
         run: |

@@ -20,11 +20,12 @@
 
 #include <pybind11/eigen.h>
 
-#include <sstream>
 #include <string>
+#include <cstdint>
 
 #include "kaldi-native-fbank/csrc/feature-matrix.h"
 #include "kaldi-native-fbank/csrc/online-cmvn.h"
+#include "Eigen/Core"
 
 namespace knf {
 

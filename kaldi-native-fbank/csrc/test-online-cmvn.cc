@@ -10,11 +10,13 @@
 #include <cstdint>
 #include <random>
 #include <stdexcept>
-#include <vector>
+#include <algorithm>
+#include <string>
 
 #include "gtest/gtest.h"
 #include "kaldi-native-fbank/csrc/feature-matrix.h"
 #include "kaldi-native-fbank/csrc/online-cmvn.h"
+#include "Eigen/Core"
 
 namespace knf {
 

@@ -10,10 +10,11 @@
 
 #include <cmath>
 #include <cstdint>
-#include <functional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <cstddef>
+#include <exception>
 
 namespace knf {
 
@@ -43,7 +44,7 @@ std::vector<int32_t> ParseSkipDims(const std::string &skip_dims) {
                                   "'");
     }
     size_t pos = 0;
-    int value;
+    int value = 0;
     try {
       value = std::stoi(item, &pos);
     } catch (const std::exception &) {

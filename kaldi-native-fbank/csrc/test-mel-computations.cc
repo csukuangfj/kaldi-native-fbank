@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <vector>
+#include <string>
 
 #include "gtest/gtest.h"
 #include "kaldi-native-fbank/csrc/feature-window.h"

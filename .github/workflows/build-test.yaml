@@ -117,6 +117,22 @@ jobs:
           cd build
           cmake --build . --config Release -j 2
 
+      - name: Run tests (x86_64 slice via Rosetta)
+        if: matrix.name == 'macos-universal2'
+        shell: bash
+        run: |
+          shopt -s nullglob
+          tests=("$GITHUB_WORKSPACE"/kaldi-native-fbank/python/tests/test_*.py)
+          if [ "${#tests[@]}" -eq 0 ]; then
+            echo "::error::No Python tests found"
+            exit 1
+          fi
+          export PYTHONPATH="$GITHUB_WORKSPACE/kaldi-native-fbank/python:$GITHUB_WORKSPACE/kaldi-native-fbank/python/kaldi_native_fbank/lib:$PYTHONPATH"
+          for t in "${tests[@]}"; do
+            echo "--- $t (x86_64 slice)"
+            arch -x86_64 python3 "$t" || [ $? -eq 77 ]
+          done
+
       - name: Run tests
         shell: bash
         run: |
