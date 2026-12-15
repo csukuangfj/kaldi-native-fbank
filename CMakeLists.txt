@@ -29,6 +29,14 @@ cmake_minimum_required(VERSION 3.15 FATAL_ERROR)
 
 project(kaldi-native-fbank CXX C)
 
+# GCC emits ABI-change notes for standard-library iterator arguments when
+# compiling ARM targets (for example, std::vector::emplace_back under
+# armv7l). These notes come from libstdc++ headers and are not actionable for
+# this project; suppress them so cross-platform wheel builds remain readable.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  add_compile_options(-Wno-psabi)
+endif()
+
 # Export compile_commands.json for clang-tidy.  Only do this when we are
 # the top-level project; as a sub-project the parent decides.
 if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
