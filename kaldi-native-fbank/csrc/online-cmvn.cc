@@ -9,12 +9,14 @@
 #include "kaldi-native-fbank/csrc/online-cmvn.h"
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <exception>
+#include <functional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
-#include <cstddef>
-#include <exception>
+#include <vector>
 
 namespace knf {
 
