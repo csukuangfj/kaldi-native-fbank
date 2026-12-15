@@ -10,10 +10,11 @@
 
 #include <cmath>
 #include <cstdint>
-#include <functional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <cstddef>
+#include <exception>
 
 namespace knf {
 

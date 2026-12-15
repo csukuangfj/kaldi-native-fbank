@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "kaldi-native-fbank/csrc/feature-matrix.h"
+#include "Eigen/Core"
 
 namespace knf {
 

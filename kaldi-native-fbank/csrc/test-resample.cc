@@ -20,9 +20,13 @@
 #include <cmath>
 #include <cstdint>
 #include <vector>
+#include <cstddef>
+#include <string>
 
 #include "gtest/gtest.h"
 #include "kaldi-native-fbank/csrc/resample.h"
+#include "Eigen/Core"
+#include "kaldi-native-fbank/csrc/feature-matrix.h"
 
 namespace knf {
 namespace {
