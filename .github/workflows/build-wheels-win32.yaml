@@ -57,6 +57,10 @@ jobs:
           # bundle and fails with "Unable to find library". Skip the repair step.
           CIBW_REPAIR_WHEEL_COMMAND_WINDOWS: ""
 
+      - name: Install unzip
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - name: Display wheels
         shell: bash
         run: |
