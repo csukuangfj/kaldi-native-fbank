@@ -67,6 +67,7 @@ set(test_srcs
   test-delta.cc
   test-fbank-eps.cc
   test-mel-computations.cc
+  test-mfcc.cc
   test-online-cmvn.cc
   test-online-nemo-fbank.cc
   test-pitch.cc

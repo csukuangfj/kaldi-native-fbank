@@ -192,8 +192,9 @@ class MfccComputer {
   std::vector<float>
       lifter_coeffs_;  ///< Liftering coeffs, size opts_.num_ceps.
 
-  /// DCT matrix of shape [num_ceps][num_mel_bins], flattened in row major;
-  /// we left-multiply by it to get the cepstra.
+  /// DCT matrix of shape [num_ceps][num_mel_bins]; we left-multiply by it to
+  /// get the cepstra. It is stored in blocks of rows; see PackDctMatrix() in
+  /// feature-mfcc.cc.
   std::vector<float> dct_matrix_;
 };
 
