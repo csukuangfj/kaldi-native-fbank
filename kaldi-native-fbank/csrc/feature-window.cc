@@ -146,11 +146,10 @@ int32_t NumFrames(int64_t num_samples, const FrameExtractionOptions &opts,
   }
 }
 
-void ExtractWindow(int64_t sample_offset, const std::vector<float> &wave,
-                   int32_t f, const FrameExtractionOptions &opts,
-                   const FeatureWindowFunction &window_function,
-                   std::vector<float> *window,
-                   float *log_energy_pre_window /*= nullptr*/) {
+// Copy the samples of the frame f to window, without any processing.
+static void CopyFrame(int64_t sample_offset, const std::vector<float> &wave,
+                      int32_t f, const FrameExtractionOptions &opts,
+                      std::vector<float> *window) {
   if (sample_offset < 0 || wave.empty()) {
     throw std::invalid_argument(
         "sample_offset must be >= 0 and wave must not be empty");
@@ -207,20 +206,47 @@ void ExtractWindow(int64_t sample_offset, const std::vector<float> &wave,
       (*window)[s] = wave[s_in_wave];
     }
   }
-
-  ProcessWindow(opts, window_function, window->data(), log_energy_pre_window);
 }
 
-static void RemoveDcOffset(float *d, int32_t n) {
-  float sum = 0;
+// Remove the mean from each of the N frames.
+//
+// The samples of a frame must be added in order to get the same result as
+// kaldi, so each addition has to wait for the previous one. The sums of
+// different frames are independent and N of them take the time of one.
+template <int32_t N>
+static void RemoveDcOffset(float *const *d, int32_t n) {
+  float sum[N] = {};
   for (int32_t i = 0; i != n; ++i) {
-    sum += d[i];
+    for (int32_t k = 0; k != N; ++k) {
+      sum[k] += d[k][i];
+    }
   }
 
-  float mean = sum / n;
+  for (int32_t k = 0; k != N; ++k) {
+    float *p = d[k];
+    float mean = sum[k] / n;
 
+    for (int32_t i = 0; i != n; ++i) {
+      p[i] -= mean;
+    }
+  }
+}
+
+// Compute the log energy of each of the N frames; see also RemoveDcOffset().
+template <int32_t N>
+static void ComputeLogEnergy(const float *const *d, int32_t n,
+                             float *log_energy) {
+  float sum[N] = {};
   for (int32_t i = 0; i != n; ++i) {
-    d[i] -= mean;
+    for (int32_t k = 0; k != N; ++k) {
+      sum[k] += d[k][i] * d[k][i];
+    }
+  }
+
+  for (int32_t k = 0; k != N; ++k) {
+    float energy =
+        std::max<float>(sum[k], std::numeric_limits<float>::epsilon());
+    log_energy[k] = std::log(energy);
   }
 }
 
@@ -258,30 +284,63 @@ static void Preemphasize(float *d, int32_t n, float preemph_coeff) {
   d[0] -= preemph_coeff * d[0];
 }
 
-void ProcessWindow(const FrameExtractionOptions &opts,
-                   const FeatureWindowFunction &window_function, float *window,
-                   float *log_energy_pre_window /*= nullptr*/) {
+template <int32_t N>
+static void ProcessWindows(const FrameExtractionOptions &opts,
+                           const FeatureWindowFunction &window_function,
+                           float *const *windows,
+                           float *log_energy_pre_window) {
   int32_t frame_length = opts.WindowSize();
 
   if (opts.dither != 0.0) {
-    Dither(window, frame_length, opts.dither);
+    for (int32_t k = 0; k != N; ++k) {
+      Dither(windows[k], frame_length, opts.dither);
+    }
   }
 
   if (opts.remove_dc_offset) {
-    RemoveDcOffset(window, frame_length);
+    RemoveDcOffset<N>(windows, frame_length);
   }
 
   if (log_energy_pre_window != nullptr) {
-    float energy = std::max<float>(InnerProduct(window, window, frame_length),
-                                   std::numeric_limits<float>::epsilon());
-    *log_energy_pre_window = std::log(energy);
+    ComputeLogEnergy<N>(windows, frame_length, log_energy_pre_window);
   }
 
-  if (opts.preemph_coeff != 0.0) {
-    Preemphasize(window, frame_length, opts.preemph_coeff);
+  for (int32_t k = 0; k != N; ++k) {
+    if (opts.preemph_coeff != 0.0) {
+      Preemphasize(windows[k], frame_length, opts.preemph_coeff);
+    }
+
+    window_function.Apply(windows[k]);
+  }
+}
+
+void ProcessWindow(const FrameExtractionOptions &opts,
+                   const FeatureWindowFunction &window_function, float *window,
+                   float *log_energy_pre_window /*= nullptr*/) {
+  ProcessWindows<1>(opts, window_function, &window, log_energy_pre_window);
+}
+
+void ExtractWindow(int64_t sample_offset, const std::vector<float> &wave,
+                   int32_t f, const FrameExtractionOptions &opts,
+                   const FeatureWindowFunction &window_function,
+                   std::vector<float> *window,
+                   float *log_energy_pre_window /*= nullptr*/) {
+  CopyFrame(sample_offset, wave, f, opts, window);
+  ProcessWindow(opts, window_function, window->data(), log_energy_pre_window);
+}
+
+void ExtractFourWindows(int64_t sample_offset, const std::vector<float> &wave,
+                        int32_t f, const FrameExtractionOptions &opts,
+                        const FeatureWindowFunction &window_function,
+                        std::vector<float> *windows,
+                        float *log_energy_pre_window /*= nullptr*/) {
+  float *p[4] = {};
+  for (int32_t k = 0; k != 4; ++k) {
+    CopyFrame(sample_offset, wave, f + k, opts, &windows[k]);
+    p[k] = windows[k].data();
   }
 
-  window_function.Apply(window);
+  ProcessWindows<4>(opts, window_function, p, log_energy_pre_window);
 }
 
 }  // namespace knf
