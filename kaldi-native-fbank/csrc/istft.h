@@ -57,7 +57,8 @@ class IStft {
   /// @param stft_result  Output of Stft::Compute(). Its num_frames and the
   ///                     config determine the length of the result.
   /// @return  The reconstructed samples; if config.center is true, the
-  ///          n_fft/2 padding samples at both ends are removed.
+  ///          n_fft/2 padding samples at both ends are removed. It is empty
+  ///          if stft_result has no frames.
   std::vector<float> Compute(const StftResult &stft_result) const;
 
  private:

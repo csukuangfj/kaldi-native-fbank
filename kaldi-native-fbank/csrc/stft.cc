@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cmath>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 
 #include "kaldi-native-fbank/csrc/feature-window.h"
@@ -64,7 +65,9 @@ class Stft::Impl {
       n = samples.size();
     }
 
-    int64_t num_frames = 1 + (n - n_fft) / hop_length;
+    // Do not divide if n < n_fft: the quotient is rounded toward zero, which
+    // gives 1 + 0 frames if n is only a bit smaller than n_fft.
+    int64_t num_frames = n < n_fft ? 0 : 1 + (n - n_fft) / hop_length;
 
     Rfft rfft(n_fft);
 
@@ -108,6 +111,15 @@ class Stft::Impl {
 
   std::vector<float> Pad(const float *data, int32_t n) const {
     int32_t pad_amount = config_.n_fft / 2;
+    if (config_.pad_mode == "reflect" && n <= pad_amount) {
+      // Reflection needs pad_amount samples in addition to the edge sample
+      throw std::invalid_argument(
+          "pad_mode reflect needs more than n_fft / 2 samples");
+    }
+    if (config_.pad_mode == "replicate" && n <= 0) {
+      throw std::invalid_argument("pad_mode replicate needs input samples");
+    }
+
     std::vector<float> ans(n + config_.n_fft);
     std::copy(data, data + n, ans.begin() + pad_amount);
     if (config_.pad_mode == "constant") {

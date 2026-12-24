@@ -103,7 +103,12 @@ class Stft {
   ///
   /// @param data Pointer to a 1-D array of size n.
   /// @param n    Number of samples in data.
-  /// @return     The complex spectra of all frames; see StftResult.
+  /// @return     The complex spectra of all frames; see StftResult. If
+  ///             config.center is false and n < n_fft, there are no frames.
+  ///
+  /// If config.center is true, throws std::invalid_argument if data is too
+  /// short to pad: pad_mode "reflect" needs n > n_fft / 2 (like torch.stft())
+  /// and "replicate" needs n > 0.
   StftResult Compute(const float *data, int32_t n) const;
 
  private:
