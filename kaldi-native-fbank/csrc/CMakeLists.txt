@@ -73,6 +73,7 @@ set(test_srcs
   test-resample.cc
   test-rfft.cc
   test-splice.cc
+  test-stft-short-input.cc
   test-transform.cc
 )
 

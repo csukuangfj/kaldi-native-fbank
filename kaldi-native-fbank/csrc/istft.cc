@@ -40,6 +40,10 @@ class IStft::Impl {
   }
 
   std::vector<float> Compute(const StftResult &stft_result) const {
+    if (stft_result.num_frames <= 0) {
+      return {};
+    }
+
     Rfft rfft(config_.n_fft, true);
 
     int32_t num_samples =

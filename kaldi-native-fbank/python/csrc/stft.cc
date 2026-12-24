@@ -138,7 +138,10 @@ void PybindStft(py::module *m) {
           R"doc(Compute the STFT of a waveform.
 
 :param data: 1-D float32 samples.
-:return: A :class:`StftResult` with the complex spectra of all frames.)doc")
+:return: A :class:`StftResult` with the complex spectra of all frames.  It has
+   no frames if ``center`` is False and there are fewer than ``n_fft`` samples.
+:raises ValueError: If ``center`` is True and there are too few samples to pad:
+   ``pad_mode="reflect"`` needs more than ``n_fft // 2``.)doc")
 
       .def(
           "__call__",
