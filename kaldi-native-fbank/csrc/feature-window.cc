@@ -177,6 +177,9 @@ void ExtractWindow(int64_t sample_offset, const std::vector<float> &wave,
     window->resize(frame_length_padded);
   }
 
+  // The caller may reuse a window that the feature computer has overwritten.
+  std::fill(window->begin() + frame_length, window->end(), 0.0f);
+
   // wave_start and wave_end are start and end indexes into 'wave', for the
   // piece of wave that we're trying to extract.
   int32_t wave_start = static_cast<int32_t>(start_sample - sample_offset);

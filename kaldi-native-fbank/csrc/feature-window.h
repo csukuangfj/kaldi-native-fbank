@@ -244,7 +244,8 @@ int32_t NumFrames(int64_t num_samples, const FrameExtractionOptions &opts,
   @param [in] window_function  The windowing function, as derived from the
                     options class.
   @param [out] window  The windowed, possibly-padded waveform to be
-                     extracted.  Will be resized as needed.
+                     extracted.  Will be resized as needed; its previous
+                     content is ignored, so it can be reused for all frames.
   @param [out] log_energy_pre_window  If non-NULL, the log-energy of
                    the signal prior to pre-emphasis and multiplying by
                    the windowing function will be written to here.
