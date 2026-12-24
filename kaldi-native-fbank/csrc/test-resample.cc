@@ -112,5 +112,40 @@ TEST(ResampleTest, EmptyFlushIsAcceptable) {
   EXPECT_FALSE(out.empty());
 }
 
+// The least common multiple of the two rates does not fit in int32_t.
+TEST(ResampleTest, NearlyEqualSampleRates) {
+  for (int32_t samp_rate_out : {47999, 48001}) {
+    LinearResample resampler1(48000, samp_rate_out, 20000, 6);
+    LinearResample resampler2(48000, samp_rate_out, 20000, 6);
+
+    VectorF wave = MakeSine(48000, 440.0f, 48000);
+
+    VectorF out1;
+    resampler1.Resample(wave, true, &out1);
+    ASSERT_EQ(out1.size(), samp_rate_out);
+
+    VectorF expected = MakeSine(samp_rate_out, 440.0f, samp_rate_out);
+    for (int32_t i = 100; i != samp_rate_out - 100; ++i) {
+      ASSERT_NEAR(out1[i], expected[i], 2e-3) << i;
+    }
+
+    // Piecewise processing must equal one-shot processing.
+    std::vector<float> out2;
+    int32_t chunk = 1000;
+    for (int32_t offset = 0; offset < wave.size(); offset += chunk) {
+      int32_t n = std::min<int32_t>(chunk, wave.size() - offset);
+      bool flush = (offset + n == wave.size());
+      std::vector<float> piece;
+      resampler2.Resample(wave.data() + offset, n, flush, &piece);
+      out2.insert(out2.end(), piece.begin(), piece.end());
+    }
+
+    ASSERT_EQ(out1.size(), out2.size());
+    for (size_t i = 0; i != out1.size(); ++i) {
+      ASSERT_NEAR(out1[i], out2[i], 1e-5) << i;
+    }
+  }
+}
+
 }  // namespace
 }  // namespace knf

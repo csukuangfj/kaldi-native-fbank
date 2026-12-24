@@ -48,9 +48,10 @@ int64_t LinearResample::GetNumOutputSamples(int64_t input_num_samp,
                                             bool flush) const {
   // For exact computation, we measure time in "ticks" of 1.0 / tick_freq,
   // where tick_freq is the least common multiple of samp_rate_in_ and
-  // samp_rate_out_.
-  int32_t tick_freq = Lcm(samp_rate_in_, samp_rate_out_);
-  int32_t ticks_per_input_period = tick_freq / samp_rate_in_;
+  // samp_rate_out_.  It can exceed the range of int32_t, e.g., for 48000 and
+  // 47999.
+  int64_t tick_freq = Lcm<int64_t>(samp_rate_in_, samp_rate_out_);
+  int64_t ticks_per_input_period = tick_freq / samp_rate_in_;
 
   // work out the number of ticks in the time interval
   // [ 0, input_num_samp/samp_rate_in_ ).
@@ -65,7 +66,7 @@ int64_t LinearResample::GetNumOutputSamples(int64_t input_num_samp,
     // largest integer in the interval [ 0, 2 - 0.9 ) are the same (both one).
     // So when we're subtracting the window-width we can ignore the fractional
     // part.
-    int32_t window_width_ticks = floorf(window_width * tick_freq);
+    int64_t window_width_ticks = floorf(window_width * tick_freq);
     // The time-period of the output that we can sample gets reduced
     // by the window-width (which is actually the distance from the
     // center to the edge of the windowing function) if we're not
@@ -73,7 +74,7 @@ int64_t LinearResample::GetNumOutputSamples(int64_t input_num_samp,
     interval_length_in_ticks -= window_width_ticks;
   }
   if (interval_length_in_ticks <= 0) return 0;
-  int32_t ticks_per_output_period = tick_freq / samp_rate_out_;
+  int64_t ticks_per_output_period = tick_freq / samp_rate_out_;
   // Get the last output-sample in the closed interval, i.e. replacing [ ) with
   // [ ].  Note: integer division rounds down.
   int64_t last_output_samp = interval_length_in_ticks / ticks_per_output_period;
