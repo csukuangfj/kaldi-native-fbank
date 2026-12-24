@@ -176,6 +176,16 @@ class MfccComputer {
   void Compute(float signal_raw_log_energy, float vtln_warp,
                std::vector<float> *signal_frame, float *feature);
 
+  /**
+     Compute `num_frames` frames of MFCC features at once.
+
+     Produces the same result as calling Compute() on each frame in turn,
+     batching the mel filterbank projection and DCT across frames.
+  */
+  void ComputeBatch(const float *signal_raw_log_energy, float vtln_warp,
+                    std::vector<float> *signal_frames, float *const *features,
+                    int32_t num_frames);
+
  private:
   /// Return the mel banks for the given VTLN factor, creating them on first
   /// use.
@@ -184,7 +194,9 @@ class MfccComputer {
   MfccOptions opts_;        ///< Options given to the constructor.
   float log_energy_floor_;  ///< Floor for log energy, derived from opts_.
   std::map<float, MelBanks *> mel_banks_;  ///< Mel banks per VTLN coefficient.
-  Rfft rfft_;  ///< FFT engine, of size opts_.PaddedWindowSize().
+  const MelBanks *default_mel_banks_ =
+      nullptr;  ///< Cached MelBanks for vtln_warp == 1.0f.
+  Rfft rfft_;   ///< FFT engine, of size opts_.PaddedWindowSize().
 
   /// Temp buffer of size num_mel_bins = opts.mel_opts.num_bins.
   std::vector<float> mel_energies_;

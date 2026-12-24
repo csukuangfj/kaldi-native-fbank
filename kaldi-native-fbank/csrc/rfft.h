@@ -74,6 +74,17 @@ class Rfft {
   /// Same as above, but for double precision.
   void Compute(double *in_out);
 
+  /** Compute the forward real FFT and write its power spectrum directly.
+   *
+   * Equivalent to calling Compute(in) followed by ComputePowerSpectrum(),
+   * without the intermediate copy into `in`. `in` and `power_out` may alias.
+   *
+   * @param in         Input real signal of length n.
+   * @param power_out  Output array of length n / 2 + 1 receiving
+   *                   R[0]^2, R[1]^2 + I[1]^2, ..., R[n/2]^2.
+   */
+  void ComputePowerSpectrum(const float *in, float *power_out);
+
  private:
   class RfftImpl;
 

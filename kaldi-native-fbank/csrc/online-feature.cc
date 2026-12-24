@@ -28,6 +28,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -105,6 +106,20 @@ void OnlineGenericBaseFeature<C>::InputFinished() {
   ComputeFeatures();
 }
 
+namespace {
+
+template <typename T, typename = void>
+struct HasComputeBatch : std::false_type {};
+
+template <typename T>
+struct HasComputeBatch<T, std::void_t<decltype(std::declval<T &>().ComputeBatch(
+                              std::declval<const float *>(), 1.0f,
+                              std::declval<std::vector<float> *>(),
+                              std::declval<float *const *>(), 0))>>
+    : std::true_type {};
+
+}  // namespace
+
 template <class C>
 void OnlineGenericBaseFeature<C>::ComputeFeatures() {
   const FrameExtractionOptions &frame_opts = computer_.GetFrameOptions();
@@ -122,21 +137,80 @@ void OnlineGenericBaseFeature<C>::ComputeFeatures() {
 
   // note: this online feature-extraction code does not support VTLN.
   float vtln_warp = 1.0;
-
-  std::vector<float> window;
   bool need_raw_log_energy = computer_.NeedRawLogEnergy();
 
-  for (int32_t frame = num_frames_old; frame < num_frames_new; ++frame) {
-    std::fill(window.begin(), window.end(), 0);
-    float raw_log_energy = 0.0;
-    ExtractWindow(waveform_offset_, waveform_remainder_, frame, frame_opts,
-                  window_function_, &window,
-                  need_raw_log_energy ? &raw_log_energy : nullptr);
+  if constexpr (HasComputeBatch<C>::value) {
+    if (num_frames_new - num_frames_old >= 4) {
+      constexpr int32_t kMaxBatch = 8;
+      std::vector<float> windows[kMaxBatch];
+      float raw_log_energy[kMaxBatch] = {};
+      int32_t dim = computer_.Dim();
 
-    std::vector<float> this_feature(computer_.Dim());
+      for (int32_t frame = num_frames_old; frame < num_frames_new;) {
+        int32_t rem = num_frames_new - frame;
+        int32_t n = rem >= 8 ? 8 : (rem >= 4 ? 4 : 1);
 
-    computer_.Compute(raw_log_energy, vtln_warp, &window, this_feature.data());
-    features_.PushBack(std::move(this_feature));
+        if (n == 1) {
+          std::fill(windows[0].begin(), windows[0].end(), 0);
+          raw_log_energy[0] = 0.0f;
+          ExtractWindow(waveform_offset_, waveform_remainder_, frame,
+                        frame_opts, window_function_, &windows[0],
+                        need_raw_log_energy ? &raw_log_energy[0] : nullptr);
+          std::vector<float> this_feature(dim);
+          computer_.Compute(raw_log_energy[0], vtln_warp, &windows[0],
+                            this_feature.data());
+          features_.PushBack(std::move(this_feature));
+        } else {
+          std::vector<float> batch_features[kMaxBatch];
+          float *feature_ptrs[kMaxBatch];
+          for (int32_t k = 0; k != n; ++k) {
+            std::fill(windows[k].begin(), windows[k].end(), 0);
+            raw_log_energy[k] = 0.0f;
+            ExtractWindow(waveform_offset_, waveform_remainder_, frame + k,
+                          frame_opts, window_function_, &windows[k],
+                          need_raw_log_energy ? &raw_log_energy[k] : nullptr);
+            batch_features[k].resize(dim);
+            feature_ptrs[k] = batch_features[k].data();
+          }
+          computer_.ComputeBatch(raw_log_energy, vtln_warp, windows,
+                                 feature_ptrs, n);
+          for (int32_t k = 0; k != n; ++k) {
+            features_.PushBack(std::move(batch_features[k]));
+          }
+        }
+        frame += n;
+      }
+    } else {
+      std::vector<float> window;
+      for (int32_t frame = num_frames_old; frame < num_frames_new; ++frame) {
+        std::fill(window.begin(), window.end(), 0);
+        float raw_log_energy = 0.0;
+        ExtractWindow(waveform_offset_, waveform_remainder_, frame, frame_opts,
+                      window_function_, &window,
+                      need_raw_log_energy ? &raw_log_energy : nullptr);
+
+        std::vector<float> this_feature(computer_.Dim());
+
+        computer_.Compute(raw_log_energy, vtln_warp, &window,
+                          this_feature.data());
+        features_.PushBack(std::move(this_feature));
+      }
+    }
+  } else {
+    std::vector<float> window;
+    for (int32_t frame = num_frames_old; frame < num_frames_new; ++frame) {
+      std::fill(window.begin(), window.end(), 0);
+      float raw_log_energy = 0.0;
+      ExtractWindow(waveform_offset_, waveform_remainder_, frame, frame_opts,
+                    window_function_, &window,
+                    need_raw_log_energy ? &raw_log_energy : nullptr);
+
+      std::vector<float> this_feature(computer_.Dim());
+
+      computer_.Compute(raw_log_energy, vtln_warp, &window,
+                        this_feature.data());
+      features_.PushBack(std::move(this_feature));
+    }
   }
 
   // OK, we will now discard any portion of the signal that will not be
