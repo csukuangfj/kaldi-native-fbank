@@ -45,7 +45,7 @@ struct StftConfig {
   int32_t hop_length = 0;
 
   /// Window size in samples; must be <= n_fft. The window is zero-padded to
-  /// n_fft.
+  /// n_fft on both sides; see GetStftWindow().
   int32_t win_length = 0;
 
   /// Window type; see GetWindow() in feature-window.h for the supported
@@ -62,12 +62,33 @@ struct StftConfig {
   /// If true, scale the FFT by 1/sqrt(n_fft) instead of 1.
   bool normalized = false;
 
-  /// Explicit window coefficients; if specified, window_type is ignored.
+  /// Explicit window coefficients; if specified, window_type and win_length
+  /// are ignored. At most n_fft values; a shorter window is zero-padded to
+  /// n_fft on both sides, like the one from window_type.
   std::vector<float> window;
 
   /// Return the config as a string.
   std::string ToString() const;
 };
+
+/// @brief Return the analysis/synthesis window of the given config.
+///
+/// It is `config.window` if that is not empty, else the window of type
+/// `config.window_type` and size `config.win_length`. A window shorter than
+/// n_fft is centered and padded with zeros to n_fft: with size \f$ L \f$,
+/// there are \f$ \lfloor (n_{fft} - L) / 2 \rfloor \f$ zeros on the left and
+/// the remaining ones on the right, like torch.stft() and librosa.stft().
+///
+/// @param [in] config  The STFT configuration.
+/// @return  A vector of `config.n_fft` coefficients, or an empty vector if the
+///          config has no window. Throws std::invalid_argument if the window is
+///          longer than n_fft.
+///
+/// @par Used by:
+/// Stft and IStft.
+///
+/// @see StftConfig, GetWindow
+std::vector<float> GetStftWindow(const StftConfig &config);
 
 /// @brief Result of Stft::Compute().
 ///

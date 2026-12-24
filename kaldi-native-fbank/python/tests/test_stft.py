@@ -105,10 +105,41 @@ def test_stft():
                     )
 
 
+def test_window_shorter_than_n_fft():
+    samples = torch.rand(5000)
+    for n_fft, win_length in [(8, 5), (512, 400), (400, 399), (1024, 1)]:
+        window = torch.hann_window(win_length) if win_length > 1 else torch.ones(1)
+        torch_result = torch.stft(
+            samples,
+            n_fft=n_fft,
+            hop_length=n_fft // 4,
+            win_length=win_length,
+            window=window,
+            return_complex=True,
+        )
+
+        config = knf.StftConfig(
+            n_fft=n_fft,
+            hop_length=n_fft // 4,
+            win_length=win_length,
+            window=window.tolist(),
+        )
+        k = knf.Stft(config)(samples.tolist())
+        knf_result = torch.complex(torch.tensor(k.real), torch.tensor(k.imag))
+        knf_result = knf_result.reshape(k.num_frames, -1).T
+
+        assert torch.allclose(torch_result, knf_result, atol=1e-3), (
+            n_fft,
+            win_length,
+            (torch_result - knf_result).abs().max(),
+        )
+
+
 def main():
     torch.manual_seed(20250308)
     test_stft_config()
     test_stft()
+    test_window_shorter_than_n_fft()
 
 
 if __name__ == "__main__":

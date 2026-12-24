@@ -20,7 +20,9 @@
 #include <algorithm>
 #include <cmath>
 #include <sstream>
+#include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "kaldi-native-fbank/csrc/feature-window.h"
 #include "kaldi-native-fbank/csrc/macros.h"
@@ -40,14 +42,37 @@ std::string StftConfig::ToString() const {
   return os.str();
 }
 
+std::vector<float> GetStftWindow(const StftConfig &config) {
+  std::vector<float> window;
+  if (!config.window.empty()) {
+    window = config.window;
+  } else if (!config.window_type.empty()) {
+    window = GetWindow(config.window_type, config.win_length);
+  } else {
+    return window;
+  }
+
+  int32_t window_size = window.size();
+  if (window_size > config.n_fft) {
+    throw std::invalid_argument("the window must not be longer than n_fft");
+  }
+
+  if (window_size < config.n_fft) {
+    int32_t left = (config.n_fft - window_size) / 2;
+    std::vector<float> padded(config.n_fft);
+    std::copy(window.begin(), window.end(), padded.begin() + left);
+    window.swap(padded);
+  }
+
+  return window;
+}
+
 class Stft::Impl {
  public:
   explicit Impl(const StftConfig &config) : config_(config) {
-    if (!config.window.empty()) {
-      window_ = std::make_unique<FeatureWindowFunction>(config.window);
-    } else if (!config.window_type.empty()) {
-      window_ = std::make_unique<FeatureWindowFunction>(config.window_type,
-                                                        config.win_length);
+    std::vector<float> window = GetStftWindow(config);
+    if (!window.empty()) {
+      window_ = std::make_unique<FeatureWindowFunction>(window);
     }
   }
 

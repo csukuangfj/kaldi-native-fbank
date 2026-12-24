@@ -52,12 +52,14 @@ signature.
 
 :param n_fft: FFT size; should be a power of two.
 :param hop_length: Number of samples between successive frames.
-:param win_length: Window size in samples (must be <= n_fft).
+:param win_length: Window size in samples (must be <= n_fft).  A shorter window
+   is centered and zero-padded to n_fft, like ``torch.stft()``.
 :param window_type: Window type, e.g. "hann".
 :param center: If True, pad by n_fft/2 and center the frames.
 :param pad_mode: Padding mode when center is True ("reflect").
 :param normalized: If True, scale the FFT by 1/sqrt(n_fft).
-:param window: Explicit window coefficients (overrides window_type).)doc")
+:param window: Explicit window coefficients (overrides window_type and
+   win_length); at most n_fft values.)doc")
       .def_readwrite("n_fft", &PyClass::n_fft,
                      "FFT size; should be a power of two.")
       .def_readwrite("hop_length", &PyClass::hop_length,
