@@ -287,6 +287,36 @@ void ExtractFourWindows(int64_t sample_offset, const std::vector<float> &wave,
                         float *log_energy_pre_window = nullptr);
 
 /**
+  Extract the eight frames f, f + 1, ..., f + 7.
+
+  The result is the same as that of eight calls of ExtractWindow(), but it is
+  faster if opts.remove_dc_offset is true or log_energy_pre_window is not NULL,
+  because it sums two independent groups of four frames at the same time to
+  hide floating-point addition latency.
+
+  @param [in] sample_offset  See ExtractWindow().
+  @param [in] wave  The waveform
+  @param [in] f     The index of the first frame to be extracted
+  @param [in] opts  The options class to be used
+  @param [in] window_function  The windowing function, as derived from the
+                    options class.
+  @param [out] windows  Pointer to an array of eight windows. Each of them is
+                    the same as the window of ExtractWindow().
+  @param [out] log_energy_pre_window  If non-NULL, pointer to an array of eight
+                    floats; see ExtractWindow().
+
+  @par Used by:
+  OnlineGenericBaseFeature (online-feature.h).
+
+  @see ExtractWindow, ExtractFourWindows
+*/
+void ExtractEightWindows(int64_t sample_offset, const std::vector<float> &wave,
+                         int32_t f, const FrameExtractionOptions &opts,
+                         const FeatureWindowFunction &window_function,
+                         std::vector<float> *windows,
+                         float *log_energy_pre_window = nullptr);
+
+/**
   This function does all the windowing steps after actually
   extracting the windowed signal: depending on the
   configuration, it does dithering, dc offset removal,

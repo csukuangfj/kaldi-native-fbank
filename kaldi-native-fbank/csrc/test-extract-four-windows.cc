@@ -110,8 +110,79 @@ TEST(ExtractFourWindows, DithersEachWindow) {
   }
 }
 
+TEST(ExtractEightWindows, SameAsExtractWindow) {
+  std::vector<float> samples = GetSamples(3200);
+
+  FrameExtractionOptions opts;
+  opts.dither = 0;
+
+  for (bool remove_dc_offset : {true, false}) {
+    for (bool snip_edges : {true, false}) {
+      for (float preemph : {0.97f, 0.0f}) {
+        for (bool round_pow2 : {true, false}) {
+          opts.remove_dc_offset = remove_dc_offset;
+          opts.snip_edges = snip_edges;
+          opts.preemph_coeff = preemph;
+          opts.round_to_power_of_two = round_pow2;
+          FeatureWindowFunction window_function(opts);
+
+          int32_t num_frames = NumFrames(samples.size(), opts);
+          int32_t padded = opts.PaddedWindowSize();
+          for (int32_t f = 0; f + 8 <= num_frames; ++f) {
+            std::vector<float> windows[8];
+            // Pre-fill with non-zero sentinel values to verify FFT tail
+            // zero-padding is written even when reusing dirty buffers.
+            for (auto &w : windows) {
+              w.assign(padded, 123.0f);
+            }
+            float log_energy[8] = {};
+            ExtractEightWindows(0, samples, f, opts, window_function, windows,
+                                log_energy);
+
+            for (int32_t k = 0; k != 8; ++k) {
+              std::vector<float> window(padded, -456.0f);
+              float expected = 0;
+              ExtractWindow(0, samples, f + k, opts, window_function, &window,
+                            &expected);
+              EXPECT_EQ(windows[k], window)
+                  << f << " " << k << " dc=" << remove_dc_offset
+                  << " snip=" << snip_edges << " pre=" << preemph;
+              EXPECT_EQ(log_energy[k], expected)
+                  << f << " " << k << " dc=" << remove_dc_offset
+                  << " snip=" << snip_edges << " pre=" << preemph;
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+TEST(ExtractEightWindows, DithersEachWindow) {
+  std::vector<float> samples(3200, 100.0f);
+
+  FrameExtractionOptions opts;
+  opts.dither = 1;
+  opts.preemph_coeff = 0;
+  opts.window_type = "rectangular";
+  FeatureWindowFunction window_function(opts);
+
+  std::vector<float> windows[8];
+  ExtractEightWindows(0, samples, 0, opts, window_function, windows);
+
+  for (int32_t k = 0; k != 8; ++k) {
+    double energy = 0;
+    for (int32_t i = 0; i != opts.WindowSize(); ++i) {
+      energy += windows[k][i] * windows[k][i];
+    }
+    EXPECT_NEAR(energy / opts.WindowSize(), 1, 0.5) << k;
+    EXPECT_NE(windows[k], windows[(k + 1) % 8]) << k;
+  }
+}
+
 // If the whole waveform is given at once, most frames are processed in groups
-// of four. If it is given in small pieces, they are processed one by one.
+// of eight. Medium chunks exercise groups of four, and small pieces process
+// frames one by one.
 TEST(OnlineFbank, ChunkSizeDoesNotMatter) {
   std::vector<float> samples = GetSamples(8000);
 
@@ -126,20 +197,30 @@ TEST(OnlineFbank, ChunkSizeDoesNotMatter) {
     whole.AcceptWaveform(16000, samples.data(), samples.size());
     whole.InputFinished();
 
+    OnlineFbank medium(opts);
+    for (int32_t i = 0; i < static_cast<int32_t>(samples.size()); i += 640) {
+      int32_t n = std::min<int32_t>(640, samples.size() - i);
+      medium.AcceptWaveform(16000, samples.data() + i, n);
+    }
+    medium.InputFinished();
+
     OnlineFbank pieces(opts);
     int32_t chunk = 100;  // less than the frame shift
-    for (int32_t i = 0; i < samples.size(); i += chunk) {
+    for (int32_t i = 0; i < static_cast<int32_t>(samples.size()); i += chunk) {
       pieces.AcceptWaveform(16000, samples.data() + i, chunk);
     }
     pieces.InputFinished();
 
     ASSERT_EQ(whole.NumFramesReady(), snip_edges ? 48 : 50);
+    ASSERT_EQ(whole.NumFramesReady(), medium.NumFramesReady());
     ASSERT_EQ(whole.NumFramesReady(), pieces.NumFramesReady());
     for (int32_t f = 0; f != whole.NumFramesReady(); ++f) {
       const float *actual = whole.GetFrame(f);
+      const float *mid = medium.GetFrame(f);
       const float *expected = pieces.GetFrame(f);
       for (int32_t k = 0; k != whole.Dim(); ++k) {
-        ASSERT_NEAR(actual[k], expected[k], 1e-5) << f << " " << k;
+        ASSERT_EQ(actual[k], expected[k]) << f << " " << k;
+        ASSERT_EQ(mid[k], expected[k]) << f << " " << k;
       }
     }
   }

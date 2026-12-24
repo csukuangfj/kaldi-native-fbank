@@ -123,21 +123,27 @@ void OnlineGenericBaseFeature<C>::ComputeFeatures() {
   // note: this online feature-extraction code does not support VTLN.
   float vtln_warp = 1.0;
 
-  constexpr int32_t kNumWindows = 4;
-  std::vector<float> windows[kNumWindows];
-  float raw_log_energy[kNumWindows] = {};
+  constexpr int32_t kMaxWindows = 8;
+  std::vector<float> windows[kMaxWindows];
+  float raw_log_energy[kMaxWindows] = {};
   float *p_energy = computer_.NeedRawLogEnergy() ? raw_log_energy : nullptr;
   bool batch_windows = frame_opts.remove_dc_offset || p_energy != nullptr;
 
   for (int32_t frame = num_frames_old; frame < num_frames_new;) {
-    int32_t n = batch_windows && num_frames_new - frame >= kNumWindows
-                    ? kNumWindows
-                    : 1;
-    for (int32_t k = 0; k != n; ++k) {
-      std::fill(windows[k].begin(), windows[k].end(), 0);
+    int32_t remaining = num_frames_new - frame;
+    int32_t n = 1;
+    if (batch_windows) {
+      if (remaining >= 8) {
+        n = 8;
+      } else if (remaining >= 4) {
+        n = 4;
+      }
     }
 
-    if (n == kNumWindows) {
+    if (n == 8) {
+      ExtractEightWindows(waveform_offset_, waveform_remainder_, frame,
+                          frame_opts, window_function_, windows, p_energy);
+    } else if (n == 4) {
       ExtractFourWindows(waveform_offset_, waveform_remainder_, frame,
                          frame_opts, window_function_, windows, p_energy);
     } else {
