@@ -64,6 +64,51 @@ static std::vector<float> ComputeDctMatrix(int32_t num_rows, int32_t num_cols) {
   return ans;
 }
 
+// Number of cepstral coefficients that are computed at the same time.
+static constexpr int32_t kDctBlockSize = 8;
+
+// Split the rows of the matrix into blocks of kDctBlockSize rows and store each
+// block column by column. The last block is padded with zeros.
+//
+// @param [in] mat  A matrix of shape [num_rows, num_cols] in row major.
+// @return  The value at row r and column c of block b is at index
+//          (b * num_cols + c) * kDctBlockSize + r - b * kDctBlockSize.
+static std::vector<float> PackDctMatrix(const std::vector<float> &mat,
+                                        int32_t num_rows, int32_t num_cols) {
+  int32_t num_blocks = (num_rows + kDctBlockSize - 1) / kDctBlockSize;
+  std::vector<float> ans(num_blocks * num_cols * kDctBlockSize);
+
+  for (int32_t r = 0; r != num_rows; ++r) {
+    int32_t b = r / kDctBlockSize;
+    float *p = ans.data() + b * num_cols * kDctBlockSize + r % kDctBlockSize;
+    for (int32_t c = 0; c != num_cols; ++c) {
+      p[c * kDctBlockSize] = mat[r * num_cols + c];
+    }
+  }
+
+  return ans;
+}
+
+// out[r] = InnerProduct(row r of the matrix, in, num_cols)
+//
+// The terms of each sum are added in the same order as in InnerProduct(), so
+// the results are the same, but the compiler can use SIMD for a block of rows.
+static void ApplyDct(const std::vector<float> &packed, int32_t num_rows,
+                     int32_t num_cols, const float *in, float *out) {
+  const float *p = packed.data();
+  for (int32_t r = 0; r < num_rows; r += kDctBlockSize) {
+    float sum[kDctBlockSize] = {};
+    for (int32_t c = 0; c != num_cols; ++c, p += kDctBlockSize) {
+      for (int32_t k = 0; k != kDctBlockSize; ++k) {
+        sum[k] += p[k] * in[c];
+      }
+    }
+
+    int32_t n = std::min(kDctBlockSize, num_rows - r);
+    std::copy(sum, sum + n, out + r);
+  }
+}
+
 std::ostream &operator<<(std::ostream &os, const MfccOptions &opts) {
   os << opts.ToString();
   return os;
@@ -91,7 +136,8 @@ MfccComputer::MfccComputer(const MfccOptions &opts)
     throw std::invalid_argument(os.str());
   }
 
-  dct_matrix_ = ComputeDctMatrix(opts.num_ceps, num_bins);
+  dct_matrix_ = PackDctMatrix(ComputeDctMatrix(opts.num_ceps, num_bins),
+                              opts.num_ceps, num_bins);
 
   if (opts.cepstral_lifter != 0.0) {
     lifter_coeffs_ = std::vector<float>(opts.num_ceps);
@@ -149,10 +195,8 @@ void MfccComputer::Compute(float signal_raw_log_energy, float vtln_warp,
   }
 
   // feature = dct_matrix_ * mel_energies [which now have log]
-  for (int32_t i = 0; i != opts_.num_ceps; ++i) {
-    feature[i] = InnerProduct(dct_matrix_.data() + i * opts_.mel_opts.num_bins,
-                              mel_energies_.data(), opts_.mel_opts.num_bins);
-  }
+  ApplyDct(dct_matrix_, opts_.num_ceps, opts_.mel_opts.num_bins,
+           mel_energies_.data(), feature);
 
   if (opts_.cepstral_lifter != 0.0) {
     for (int32_t i = 0; i != opts_.num_ceps; ++i) {
