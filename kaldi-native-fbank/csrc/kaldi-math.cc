@@ -8,6 +8,13 @@
 
 #include "kaldi-native-fbank/csrc/kaldi-math.h"
 
+// Like kaldi, include unistd.h: it defines _POSIX_THREAD_SAFE_FUNCTIONS, which
+// Rand() checks below. Without it, Rand() ignores its RandomState argument and
+// all threads share the state of rand().
+#if !defined(_WIN32)
+#include <unistd.h>
+#endif
+
 #include <cmath>
 #include <mutex>  // NOLINT
 
@@ -23,7 +30,7 @@ int Rand(struct RandomState *state) {
     return rand_r(&(state->seed));
   } else {
     static std::mutex _RandMutex;
-    std::lock_guard<std::mutex> lock(_RandMutex);
+    std::scoped_lock<std::mutex> lock(_RandMutex);
     // rand() is used exactly as in kaldi's implementation (parity).
     return rand();  // NOLINT
   }
