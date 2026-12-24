@@ -39,7 +39,24 @@ void ComputePowerSpectrum(std::vector<float> *complex_fft) {
   float first_energy = p[0] * p[0];
   float last_energy = p[1] * p[1];  // handle this special case
 
-  for (int32_t i = 1; i < half_dim; ++i) {
+  int32_t i = 1;
+  // Unroll by 4 and load before storing so compilers do not fall back to a
+  // scalar loop on the in-place p[i] vs p[2*i] alias check.
+  for (; i + 4 <= half_dim; i += 4) {
+    float r0 = p[2 * i];
+    float im0 = p[2 * i + 1];
+    float r1 = p[2 * i + 2];
+    float im1 = p[2 * i + 3];
+    float r2 = p[2 * i + 4];
+    float im2 = p[2 * i + 5];
+    float r3 = p[2 * i + 6];
+    float im3 = p[2 * i + 7];
+    p[i] = r0 * r0 + im0 * im0;
+    p[i + 1] = r1 * r1 + im1 * im1;
+    p[i + 2] = r2 * r2 + im2 * im2;
+    p[i + 3] = r3 * r3 + im3 * im3;
+  }
+  for (; i < half_dim; ++i) {
     float real = p[i * 2];
     float im = p[i * 2 + 1];
     p[i] = real * real + im * im;

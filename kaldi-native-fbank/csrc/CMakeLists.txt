@@ -63,6 +63,7 @@ endfunction()
 # please sort the source files alphabetically
 set(test_srcs
   # test-online-feature.cc
+  test-batch-compute.cc
   test-cmvn.cc
   test-delta.cc
   test-fbank-eps.cc

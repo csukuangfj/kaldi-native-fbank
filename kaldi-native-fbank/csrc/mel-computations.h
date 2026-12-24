@@ -304,6 +304,22 @@ class MelBanks {
   */
   void Compute(const float *fft_energies, float *mel_energies_out) const;
 
+  /**
+     @brief Compute mel energies for `num_frames` power spectra at once.
+
+     Produces the same result as calling Compute() on each frame in turn,
+     summing FFT bins in exact left-to-right order per frame while processing
+     multiple frames together to hide floating-point addition latency.
+
+     @param [in] fft_energies  Array of `num_frames` pointers, each to a 1-D
+                power spectrum of size num_fft_bins/2+1.
+     @param [out] mel_energies_out  Array of `num_frames` pointers, each to a
+                pre-allocated output buffer of size num_mel_bins.
+     @param [in] num_frames  Number of frames to process.
+  */
+  void ComputeBatch(const float *const *fft_energies,
+                    float *const *mel_energies_out, int32_t num_frames) const;
+
   /// Return the number of mel bins.
   int32_t NumBins() const { return bins_.size(); }
 
@@ -324,9 +340,17 @@ class MelBanks {
                            float vtln_warp_factor);
 
  private:
-  /// The "bins_" vector is a vector, one for each bin, of a pair:
-  /// (the first nonzero fft-bin), (the vector of weights).
-  std::vector<std::pair<int32_t, std::vector<float>>> bins_;
+  struct Bin {
+    int32_t offset = 0;        ///< First nonzero FFT bin index.
+    int32_t weight_start = 0;  ///< Start offset into weights_.
+    int32_t size = 0;          ///< Number of weights for this mel bin.
+  };
+
+  /// Metadata for each mel bin, indexing into the contiguous weights_ buffer.
+  std::vector<Bin> bins_;
+
+  /// Contiguous filter weights for all mel bins.
+  std::vector<float> weights_;
 
   // TODO(fangjun): Remove debug_ and htk_mode_
   bool debug_ = false;         ///< Copy of opts.debug_mel.

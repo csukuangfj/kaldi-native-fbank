@@ -98,6 +98,12 @@ class WhisperFeatureComputer {
   void Compute(float /*signal_raw_log_energy*/, float /*vtln_warp*/,
                std::vector<float> *signal_frame, float *feature);
 
+  /// Compute `num_frames` frames of Whisper mel features at once, batching
+  /// the mel filterbank projection across frames.
+  void ComputeBatch(const float * /*signal_raw_log_energy*/,
+                    float /*vtln_warp*/, std::vector<float> *signal_frames,
+                    float *const *features, int32_t num_frames);
+
   /// Always false: raw log energy is not used by this feature type.
   bool NeedRawLogEnergy() const { return false; }
 

@@ -79,7 +79,7 @@ MfccComputer::MfccComputer(const MfccOptions &opts)
 
   // We'll definitely need the filterbanks info for VTLN warping factor 1.0.
   // [note: this call caches it.]
-  GetMelBanks(1.0f);
+  default_mel_banks_ = GetMelBanks(1.0f);
 
   int32_t num_bins = opts.mel_opts.num_bins;
 
@@ -107,6 +107,9 @@ MfccComputer::~MfccComputer() {
 }
 
 const MelBanks *MfccComputer::GetMelBanks(float vtln_warp) {
+  if (vtln_warp == 1.0f && default_mel_banks_ != nullptr) {
+    return default_mel_banks_;
+  }
   MelBanks *this_mel_banks = nullptr;
 
   // std::map<float, MelBanks *>::iterator iter = mel_banks_.find(vtln_warp);
@@ -136,8 +139,7 @@ void MfccComputer::Compute(float signal_raw_log_energy, float vtln_warp,
                                      signal_frame->size()),
                         std::numeric_limits<float>::epsilon()));
   }
-  rfft_.Compute(signal_frame->data());  // signal_frame is modified in-place
-  ComputePowerSpectrum(signal_frame);
+  rfft_.ComputePowerSpectrum(signal_frame->data(), signal_frame->data());
 
   // Sum with mel filter banks over the power spectrum
   mel_banks.Compute(signal_frame->data(), mel_energies_.data());
@@ -180,6 +182,151 @@ void MfccComputer::Compute(float signal_raw_log_energy, float vtln_warp,
     // we previously added that's part of one common definition of
     // the cosine transform.)
     feature[opts_.num_ceps - 1] = static_cast<float>(energy);
+  }
+}
+
+namespace {
+
+template <int32_t N>
+void ComputeDctSoABatchN(const float *dct_matrix, int32_t num_ceps,
+                         int32_t num_bins, const float *mel_soa,
+                         float *const *features) {
+  for (int32_t i = 0; i != num_ceps; ++i) {
+    const float *row = dct_matrix + i * num_bins;
+    const float *m = mel_soa;
+    float sum[N] = {};
+    for (int32_t j = 0; j != num_bins; ++j, m += N) {
+      float w = row[j];
+      for (int32_t k = 0; k != N; ++k) {
+        sum[k] += w * m[k];
+      }
+    }
+    for (int32_t k = 0; k != N; ++k) {
+      features[k][i] = sum[k];
+    }
+  }
+}
+
+}  // namespace
+
+void MfccComputer::ComputeBatch(const float *signal_raw_log_energy,
+                                float vtln_warp,
+                                std::vector<float> *signal_frames,
+                                float *const *features, int32_t num_frames) {
+  if (num_frames <= 1) {
+    if (num_frames == 1) {
+      Compute(signal_raw_log_energy[0], vtln_warp, &signal_frames[0],
+              features[0]);
+    }
+    return;
+  }
+
+  const MelBanks &mel_banks = *(GetMelBanks(vtln_warp));
+  size_t expected_size =
+      static_cast<size_t>(opts_.frame_opts.PaddedWindowSize());
+  int32_t num_bins = opts_.mel_opts.num_bins;
+  int32_t num_ceps = opts_.num_ceps;
+
+  constexpr int32_t kMaxChunk = 8;
+  constexpr int32_t kStackBins = 128;
+  alignas(16) float mel_stack[kMaxChunk * kStackBins];
+  alignas(16) float mel_soa_stack[kMaxChunk * kStackBins];
+  std::vector<float> mel_heap;
+  std::vector<float> mel_soa_heap;
+  float *mel_buf = mel_stack;
+  float *mel_soa = mel_soa_stack;
+  if (num_bins > kStackBins) {
+    mel_heap.resize(static_cast<size_t>(kMaxChunk) * num_bins);
+    mel_soa_heap.resize(static_cast<size_t>(kMaxChunk) * num_bins);
+    mel_buf = mel_heap.data();
+    mel_soa = mel_soa_heap.data();
+  }
+
+  for (int32_t base = 0; base < num_frames; base += kMaxChunk) {
+    int32_t n = std::min(kMaxChunk, num_frames - base);
+    float raw_energy[kMaxChunk];
+    const float *ps_ptrs[kMaxChunk];
+    float *mel_ptrs[kMaxChunk];
+
+    for (int32_t k = 0; k != n; ++k) {
+      std::vector<float> *frame = &signal_frames[base + k];
+      if (frame->size() != expected_size) {
+        throw std::runtime_error("signal_frame has an unexpected size");
+      }
+
+      float log_e = signal_raw_log_energy[base + k];
+      if (opts_.use_energy && !opts_.raw_energy) {
+        log_e = std::log(
+            std::max<float>(InnerProduct(frame->data(), frame->data(),
+                                         static_cast<int32_t>(frame->size())),
+                            std::numeric_limits<float>::epsilon()));
+      }
+      raw_energy[k] = log_e;
+
+      rfft_.ComputePowerSpectrum(frame->data(), frame->data());
+
+      ps_ptrs[k] = frame->data();
+      mel_ptrs[k] = mel_buf + k * num_bins;
+    }
+
+    mel_banks.ComputeBatch(ps_ptrs, mel_ptrs, n);
+
+    if (n == 8 || n == 4) {
+      for (int32_t k = 0; k != n; ++k) {
+        const float *m = mel_ptrs[k];
+        for (int32_t i = 0; i != num_bins; ++i) {
+          float t = std::max(m[i], std::numeric_limits<float>::epsilon());
+          mel_soa[i * n + k] = std::log(t);
+        }
+      }
+      if (n == 8) {
+        ComputeDctSoABatchN<8>(dct_matrix_.data(), num_ceps, num_bins, mel_soa,
+                               features + base);
+      } else {
+        ComputeDctSoABatchN<4>(dct_matrix_.data(), num_ceps, num_bins, mel_soa,
+                               features + base);
+      }
+    } else {
+      for (int32_t k = 0; k != n; ++k) {
+        float *m = mel_ptrs[k];
+        for (int32_t i = 0; i != num_bins; ++i) {
+          float t = std::max(m[i], std::numeric_limits<float>::epsilon());
+          m[i] = std::log(t);
+        }
+        for (int32_t i = 0; i != num_ceps; ++i) {
+          features[base + k][i] =
+              InnerProduct(dct_matrix_.data() + i * num_bins, m, num_bins);
+        }
+      }
+    }
+
+    for (int32_t k = 0; k != n; ++k) {
+      float *feature = features[base + k];
+      if (opts_.cepstral_lifter != 0.0) {
+        for (int32_t i = 0; i != num_ceps; ++i) {
+          feature[i] *= lifter_coeffs_[i];
+        }
+      }
+
+      if (opts_.use_energy) {
+        float log_e = raw_energy[k];
+        if (opts_.energy_floor > 0.0 && log_e < log_energy_floor_) {
+          log_e = log_energy_floor_;
+        }
+        feature[0] = log_e;
+      }
+
+      if (opts_.htk_compat) {
+        double energy = feature[0];
+        for (int32_t i = 0; i < num_ceps - 1; ++i) {
+          feature[i] = feature[i + 1];
+        }
+        if (!opts_.use_energy) {
+          energy *= M_SQRT2;
+        }
+        feature[num_ceps - 1] = static_cast<float>(energy);
+      }
+    }
   }
 }
 

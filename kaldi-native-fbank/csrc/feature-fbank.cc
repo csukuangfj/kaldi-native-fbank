@@ -49,7 +49,7 @@ FbankComputer::FbankComputer(const FbankOptions &opts)
 
   // We'll definitely need the filterbanks info for VTLN warping factor 1.0.
   // [note: this call caches it.]
-  GetMelBanks(1.0f);
+  default_mel_banks_ = GetMelBanks(1.0f);
 }
 
 FbankComputer::~FbankComputer() {
@@ -59,6 +59,9 @@ FbankComputer::~FbankComputer() {
 }
 
 const MelBanks *FbankComputer::GetMelBanks(float vtln_warp) {
+  if (vtln_warp == 1.0f && default_mel_banks_ != nullptr) {
+    return default_mel_banks_;
+  }
   MelBanks *this_mel_banks = nullptr;
 
   // std::map<float, MelBanks *>::iterator iter = mel_banks_.find(vtln_warp);
@@ -88,8 +91,7 @@ void FbankComputer::Compute(float signal_raw_log_energy, float vtln_warp,
                                      signal_frame->size()),
                         std::numeric_limits<float>::epsilon()));
   }
-  rfft_.Compute(signal_frame->data());  // signal_frame is modified in-place
-  ComputePowerSpectrum(signal_frame);
+  rfft_.ComputePowerSpectrum(signal_frame->data(), signal_frame->data());
 
   // Use magnitude instead of power if requested.
   if (!opts_.use_power) {
@@ -123,6 +125,83 @@ void FbankComputer::Compute(float signal_raw_log_energy, float vtln_warp,
     }
     int32_t energy_index = opts_.htk_compat ? opts_.mel_opts.num_bins : 0;
     feature[energy_index] = signal_raw_log_energy;
+  }
+}
+
+void FbankComputer::ComputeBatch(const float *signal_raw_log_energy,
+                                 float vtln_warp,
+                                 std::vector<float> *signal_frames,
+                                 float *const *features, int32_t num_frames) {
+  if (num_frames <= 1) {
+    if (num_frames == 1) {
+      Compute(signal_raw_log_energy[0], vtln_warp, &signal_frames[0],
+              features[0]);
+    }
+    return;
+  }
+
+  const MelBanks &mel_banks = *(GetMelBanks(vtln_warp));
+  size_t expected_size =
+      static_cast<size_t>(opts_.frame_opts.PaddedWindowSize());
+  int32_t mel_offset = ((opts_.use_energy && !opts_.htk_compat) ? 1 : 0);
+  int32_t num_bins = opts_.mel_opts.num_bins;
+  int32_t energy_index = opts_.htk_compat ? num_bins : 0;
+
+  constexpr int32_t kMaxChunk = 8;
+  for (int32_t base = 0; base < num_frames; base += kMaxChunk) {
+    int32_t n = std::min(kMaxChunk, num_frames - base);
+    float raw_energy[kMaxChunk];
+    const float *ps_ptrs[kMaxChunk];
+    float *mel_out_ptrs[kMaxChunk];
+
+    for (int32_t k = 0; k != n; ++k) {
+      std::vector<float> *frame = &signal_frames[base + k];
+      if (frame->size() != expected_size) {
+        throw std::runtime_error("signal_frame has an unexpected size");
+      }
+
+      float log_e = signal_raw_log_energy[base + k];
+      if (opts_.use_energy && !opts_.raw_energy) {
+        log_e = std::log(
+            std::max<float>(InnerProduct(frame->data(), frame->data(),
+                                         static_cast<int32_t>(frame->size())),
+                            std::numeric_limits<float>::epsilon()));
+      }
+      raw_energy[k] = log_e;
+
+      rfft_.ComputePowerSpectrum(frame->data(), frame->data());
+      if (!opts_.use_power) {
+        Sqrt(frame->data(), static_cast<int32_t>(frame->size()) / 2 + 1);
+      }
+
+      ps_ptrs[k] = frame->data();
+      mel_out_ptrs[k] = features[base + k] + mel_offset;
+    }
+
+    mel_banks.ComputeBatch(ps_ptrs, mel_out_ptrs, n);
+
+    for (int32_t k = 0; k != n; ++k) {
+      float *mel_energies = mel_out_ptrs[k];
+      if (opts_.use_log_fbank) {
+        if (opts_.use_log_floor) {
+          for (int32_t i = 0; i != num_bins; ++i) {
+            mel_energies[i] = std::log(std::max(mel_energies[i], opts_.eps));
+          }
+        } else {
+          for (int32_t i = 0; i != num_bins; ++i) {
+            mel_energies[i] = std::log(mel_energies[i] + opts_.eps);
+          }
+        }
+      }
+
+      if (opts_.use_energy) {
+        float log_e = raw_energy[k];
+        if (opts_.energy_floor > 0.0 && log_e < log_energy_floor_) {
+          log_e = log_energy_floor_;
+        }
+        features[base + k][energy_index] = log_e;
+      }
+    }
   }
 }
 

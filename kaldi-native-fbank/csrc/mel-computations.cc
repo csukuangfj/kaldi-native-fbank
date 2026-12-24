@@ -25,6 +25,7 @@
 #include <cstdio>
 #include <sstream>
 #include <stdexcept>
+#include <type_traits>
 #include <vector>
 
 #include "kaldi-native-fbank/csrc/feature-window.h"
@@ -247,27 +248,28 @@ void MelBanks::InitKaldiMelBanks(const MelBanksOptions &opts,
             bin, num_bins, low_freq, high_freq, num_bins);
       }
 
-      bins_[bin].first = 0;
+      bins_[bin] = {0, static_cast<int32_t>(weights_.size()), 0};
       continue;
     }
 
-    bins_[bin].first = first_index;
     int32_t size = last_index + 1 - first_index;
-    bins_[bin].second.insert(bins_[bin].second.end(),
-                             this_bin.begin() + first_index,
-                             this_bin.begin() + first_index + size);
+    int32_t weight_start = static_cast<int32_t>(weights_.size());
+    bins_[bin] = {first_index, weight_start, size};
+    weights_.insert(weights_.end(), this_bin.begin() + first_index,
+                    this_bin.begin() + first_index + size);
 
     // Replicate a bug in HTK, for testing purposes.
     if (opts.htk_mode && bin == 0 && mel_low_freq != 0.0f) {
-      bins_[bin].second[0] = 0.0;
+      weights_[weight_start] = 0.0f;
     }
   }  // for (int32_t bin = 0; bin < num_bins; ++bin) {
 
   if (debug_) {
     std::ostringstream os;
     for (size_t i = 0; i < bins_.size(); i++) {
-      os << "bin " << i << ", offset = " << bins_[i].first << ", vec = ";
-      for (auto k : bins_[i].second) os << k << ", ";
+      os << "bin " << i << ", offset = " << bins_[i].offset << ", vec = ";
+      const float *w = weights_.data() + bins_[i].weight_start;
+      for (int32_t k = 0; k != bins_[i].size; ++k) os << w[k] << ", ";
       os << "\n";
     }
     KNF_LOGE("%s", os.str().c_str());
@@ -423,22 +425,22 @@ void MelBanks::InitLibrosaMelBanks(const MelBanksOptions &opts,
             bin, num_bins, low_freq, high_freq, num_bins);
       }
 
-      bins_[bin].first = 0;
+      bins_[bin] = {0, static_cast<int32_t>(weights_.size()), 0};
       continue;
     }
 
-    bins_[bin].first = first_index;
     int32_t size = last_index + 1 - first_index;
-    bins_[bin].second.insert(bins_[bin].second.end(),
-                             this_bin.begin() + first_index,
-                             this_bin.begin() + first_index + size);
+    bins_[bin] = {first_index, static_cast<int32_t>(weights_.size()), size};
+    weights_.insert(weights_.end(), this_bin.begin() + first_index,
+                    this_bin.begin() + first_index + size);
   }  // for (int32_t bin = 0; bin < num_bins; ++bin)
 
   if (debug_) {
     std::ostringstream os;
     for (size_t i = 0; i < bins_.size(); i++) {
-      os << "bin " << i << ", offset = " << bins_[i].first << ", vec = ";
-      for (auto k : bins_[i].second) os << k << ", ";
+      os << "bin " << i << ", offset = " << bins_[i].offset << ", vec = ";
+      const float *w = weights_.data() + bins_[i].weight_start;
+      for (int32_t k = 0; k != bins_[i].size; ++k) os << w[k] << ", ";
       os << "\n";
     }
     KNF_LOGE("%s", os.str().c_str());
@@ -466,24 +468,59 @@ MelBanks::MelBanks(const float *weights, int32_t num_rows, int32_t num_cols)
       throw std::invalid_argument("You have an incorrect weight matrix.");
     }
 
-    bins_[bin].first = first_index;
     int32_t size = last_index + 1 - first_index;
-
-    bins_[bin].second.insert(bins_[bin].second.end(), this_bin + first_index,
-                             this_bin + first_index + size);
+    bins_[bin] = {first_index, static_cast<int32_t>(weights_.size()), size};
+    weights_.insert(weights_.end(), this_bin + first_index,
+                    this_bin + first_index + size);
   }
 }
+
+namespace {
+
+// Transpose N power spectra of length `num_ps_bins` into SoA layout
+// `ps_soa[bin * N + frame]` so each mel bin dot product reads contiguous
+// N-wide vectors without cross-pointer gathers.
+template <int32_t N>
+void TransposePowerSpectra(const float *const *power_spectra,
+                           int32_t num_ps_bins, float *ps_soa) {
+  for (int32_t b = 0; b != num_ps_bins; ++b) {
+    float *dst = ps_soa + b * N;
+    for (int32_t f = 0; f != N; ++f) {
+      dst[f] = power_spectra[f][b];
+    }
+  }
+}
+
+template <int32_t N>
+void ComputeMelSoABatchN(const float *w, int32_t size, const float *ps_soa_off,
+                         float *energies) {
+  float e[N] = {};
+  const float *p = ps_soa_off;
+  for (int32_t k = 0; k != size; ++k, p += N) {
+    float wk = w[k];
+    for (int32_t f = 0; f != N; ++f) {
+      e[f] += wk * p[f];
+    }
+  }
+  for (int32_t f = 0; f != N; ++f) {
+    energies[f] = e[f];
+  }
+}
+
+}  // namespace
 
 // "power_spectrum" contains fft energies.
 void MelBanks::Compute(const float *power_spectrum,
                        float *mel_energies_out) const {
-  int32_t num_bins = bins_.size();
+  int32_t num_bins = static_cast<int32_t>(bins_.size());
+  const float *wbase = weights_.data();
 
   for (int32_t i = 0; i < num_bins; i++) {
-    int32_t offset = bins_[i].first;
-    const auto &v = bins_[i].second;
+    int32_t offset = bins_[i].offset;
+    int32_t size = bins_[i].size;
+    const float *v = wbase + bins_[i].weight_start;
     float energy = 0;
-    for (int32_t k = 0; k != v.size(); ++k) {
+    for (int32_t k = 0; k != size; ++k) {
       energy += v[k] * power_spectrum[k + offset];
     }
 
@@ -511,18 +548,85 @@ void MelBanks::Compute(const float *power_spectrum,
   }
 }
 
+void MelBanks::ComputeBatch(const float *const *fft_energies,
+                            float *const *mel_energies_out,
+                            int32_t num_frames) const {
+  int32_t num_bins = static_cast<int32_t>(bins_.size());
+  const float *wbase = weights_.data();
+  int32_t num_ps_bins = num_fft_bins_ / 2 + 1;
+
+  // Stack buffer covers up to 1024-point FFTs (513 complex bins * 8 frames =
+  // 16 KB); larger FFTs fall back to a heap scratch vector.
+  constexpr int32_t kStackBins = 513;
+  alignas(16) float stack_soa[kStackBins * 8];
+  std::vector<float> heap_soa;
+
+  auto run_chunk = [&](auto tag, int32_t frame) {
+    constexpr int32_t N = decltype(tag)::value;
+    float *ps_soa = stack_soa;
+    if (num_ps_bins > kStackBins) {
+      heap_soa.resize(static_cast<size_t>(num_ps_bins) * N);
+      ps_soa = heap_soa.data();
+    }
+    const float *const *ps = fft_energies + frame;
+    float *const *out = mel_energies_out + frame;
+    TransposePowerSpectra<N>(ps, num_ps_bins, ps_soa);
+
+    for (int32_t i = 0; i < num_bins; ++i) {
+      float energies[N];
+      ComputeMelSoABatchN<N>(wbase + bins_[i].weight_start, bins_[i].size,
+                             ps_soa + bins_[i].offset * N, energies);
+      for (int32_t f = 0; f != N; ++f) {
+        float energy = energies[f];
+        if (htk_mode_ && energy < 1.0f) {
+          energy = 1.0f;
+        }
+        out[f][i] = energy;
+        if (energy != energy) {
+          throw std::runtime_error("mel energy is nan");
+        }
+      }
+    }
+    if (debug_) {
+      for (int32_t f = 0; f != N; ++f) {
+        std::ostringstream dbg;
+        dbg << "MEL BANKS:\n";
+        for (int32_t i = 0; i < num_bins; i++) dbg << " " << out[f][i];
+        dbg << "\n";
+        KNF_LOGE("%s", dbg.str().c_str());
+      }
+    }
+  };
+
+  int32_t frame = 0;
+  while (frame < num_frames) {
+    int32_t rem = num_frames - frame;
+    if (rem >= 8) {
+      run_chunk(std::integral_constant<int32_t, 8>{}, frame);
+      frame += 8;
+    } else if (rem >= 4) {
+      run_chunk(std::integral_constant<int32_t, 4>{}, frame);
+      frame += 4;
+    } else {
+      Compute(fft_energies[frame], mel_energies_out[frame]);
+      ++frame;
+    }
+  }
+}
+
 std::vector<float> MelBanks::GetMatrix() const {
   int32_t num_rows = NumBins();
   int32_t num_cols = num_fft_bins_ / 2 + 1;
 
   std::vector<float> ans(num_rows * num_cols);
+  const float *wbase = weights_.data();
 
   for (int32_t i = 0; i < num_rows; ++i) {
     float *p = ans.data() + i * num_cols;
 
-    int32_t offset = bins_[i].first;
-    const auto &v = bins_[i].second;
-    std::copy(v.begin(), v.end(), p + offset);
+    int32_t offset = bins_[i].offset;
+    const float *w = wbase + bins_[i].weight_start;
+    std::copy(w, w + bins_[i].size, p + offset);
   }
 
   return ans;

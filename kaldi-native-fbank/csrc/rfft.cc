@@ -25,7 +25,7 @@
 #include <vector>
 
 #include "kaldi-native-fbank/csrc/macros.h"
-#include "kiss_fft.h"  // NOLINT(build/include_subdir)
+#include "kiss_fft.h"   // NOLINT(build/include_subdir)
 #include "kiss_fftr.h"  // NOLINT(build/include_subdir)
 
 namespace knf {
@@ -67,6 +67,23 @@ class Rfft::RfftImpl {
     Compute(f.data());
 
     std::copy(f.begin(), f.end(), in_out);
+  }
+
+  void ComputePowerSpectrum(const float *in, float *power_out) {
+    if (inverse_) {
+      throw std::invalid_argument(
+          "ComputePowerSpectrum is only supported for forward Rfft");
+    }
+    kiss_fftr(cfg_.get(), in, buf_.data());
+    const kiss_fft_cpx *out = buf_.data();
+    int32_t half = n_ / 2;
+    power_out[0] = out[0].r * out[0].r;
+    for (int32_t i = 1; i < half; ++i) {
+      float real = out[i].r;
+      float im = out[i].i;
+      power_out[i] = real * real + im * im;
+    }
+    power_out[half] = out[half].r * out[half].r;
   }
 
  private:
@@ -127,5 +144,8 @@ Rfft::~Rfft() = default;
 
 void Rfft::Compute(float *in_out) { impl_->Compute(in_out); }
 void Rfft::Compute(double *in_out) { impl_->Compute(in_out); }
+void Rfft::ComputePowerSpectrum(const float *in, float *power_out) {
+  impl_->ComputePowerSpectrum(in, power_out);
+}
 
 }  // namespace knf

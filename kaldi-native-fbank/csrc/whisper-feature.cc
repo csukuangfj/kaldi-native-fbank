@@ -18,6 +18,7 @@
 
 #include "kaldi-native-fbank/csrc/whisper-feature.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <sstream>
 #include <stdexcept>
@@ -69,11 +70,39 @@ void WhisperFeatureComputer::Compute(float /*signal_raw_log_energy*/,
   }
   // we have already applied window function to signal_frame before
   // calling this method
-  rfft_->Compute(signal_frame->data());  // signal_frame is modified in-place
-  ComputePowerSpectrum(signal_frame);
+  rfft_->ComputePowerSpectrum(signal_frame->data(), signal_frame->data());
 
   // feature is pre-allocated by the user
   mel_banks_->Compute(signal_frame->data(), feature);
+}
+
+void WhisperFeatureComputer::ComputeBatch(
+    const float * /*signal_raw_log_energy*/, float /*vtln_warp*/,
+    std::vector<float> *signal_frames, float *const *features,
+    int32_t num_frames) {
+  if (num_frames <= 1) {
+    if (num_frames == 1) {
+      Compute(0.0f, 1.0f, &signal_frames[0], features[0]);
+    }
+    return;
+  }
+
+  size_t expected_size =
+      static_cast<size_t>(opts_.frame_opts.PaddedWindowSize());
+  constexpr int32_t kMaxChunk = 8;
+  for (int32_t base = 0; base < num_frames; base += kMaxChunk) {
+    int32_t n = std::min(kMaxChunk, num_frames - base);
+    const float *ps_ptrs[kMaxChunk];
+    for (int32_t k = 0; k != n; ++k) {
+      std::vector<float> *frame = &signal_frames[base + k];
+      if (frame->size() != expected_size) {
+        throw std::runtime_error("signal_frame has an unexpected size");
+      }
+      rfft_->ComputePowerSpectrum(frame->data(), frame->data());
+      ps_ptrs[k] = frame->data();
+    }
+    mel_banks_->ComputeBatch(ps_ptrs, features + base, n);
+  }
 }
 
 }  // namespace knf
