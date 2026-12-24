@@ -123,20 +123,42 @@ void OnlineGenericBaseFeature<C>::ComputeFeatures() {
   // note: this online feature-extraction code does not support VTLN.
   float vtln_warp = 1.0;
 
-  std::vector<float> window;
-  bool need_raw_log_energy = computer_.NeedRawLogEnergy();
+  constexpr int32_t kMaxWindows = 8;
+  std::vector<float> windows[kMaxWindows];
+  float raw_log_energy[kMaxWindows] = {};
+  float *p_energy = computer_.NeedRawLogEnergy() ? raw_log_energy : nullptr;
+  bool batch_windows = frame_opts.remove_dc_offset || p_energy != nullptr;
 
-  for (int32_t frame = num_frames_old; frame < num_frames_new; ++frame) {
-    std::fill(window.begin(), window.end(), 0);
-    float raw_log_energy = 0.0;
-    ExtractWindow(waveform_offset_, waveform_remainder_, frame, frame_opts,
-                  window_function_, &window,
-                  need_raw_log_energy ? &raw_log_energy : nullptr);
+  for (int32_t frame = num_frames_old; frame < num_frames_new;) {
+    int32_t remaining = num_frames_new - frame;
+    int32_t n = 1;
+    if (batch_windows) {
+      if (remaining >= 8) {
+        n = 8;
+      } else if (remaining >= 4) {
+        n = 4;
+      }
+    }
 
-    std::vector<float> this_feature(computer_.Dim());
+    if (n == 8) {
+      ExtractEightWindows(waveform_offset_, waveform_remainder_, frame,
+                          frame_opts, window_function_, windows, p_energy);
+    } else if (n == 4) {
+      ExtractFourWindows(waveform_offset_, waveform_remainder_, frame,
+                         frame_opts, window_function_, windows, p_energy);
+    } else {
+      ExtractWindow(waveform_offset_, waveform_remainder_, frame, frame_opts,
+                    window_function_, &windows[0], p_energy);
+    }
 
-    computer_.Compute(raw_log_energy, vtln_warp, &window, this_feature.data());
-    features_.PushBack(std::move(this_feature));
+    for (int32_t k = 0; k != n; ++k) {
+      std::vector<float> this_feature(computer_.Dim());
+
+      computer_.Compute(raw_log_energy[k], vtln_warp, &windows[k],
+                        this_feature.data());
+      features_.PushBack(std::move(this_feature));
+    }
+    frame += n;
   }
 
   // OK, we will now discard any portion of the signal that will not be

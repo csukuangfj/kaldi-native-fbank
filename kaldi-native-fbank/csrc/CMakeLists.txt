@@ -65,6 +65,7 @@ set(test_srcs
   # test-online-feature.cc
   test-cmvn.cc
   test-delta.cc
+  test-extract-four-windows.cc
   test-fbank-eps.cc
   test-mel-computations.cc
   test-online-cmvn.cc
